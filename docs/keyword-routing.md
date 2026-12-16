@@ -31,6 +31,7 @@
 | "verification skill", "검증 스킬 만들기", "앱 돌려서 확인" | `$create-verification-skill` | Generate a project-local verify skill that drives the real app and keeps evidence |
 | "hate", "hate this plan", "이 계획 공격", "반대 의견 하나" | `$hate` | User-invoked: single strongest objection + cheapest falsifying test |
 | "shower", "cold read", "fresh eyes", "처음 보는 눈", "콜드 리드" | `$shower` | Zero-context subagent cold read of an artifact (diagnose only; pairs with `gf-qa-behavioral-verification`) |
+| "handoff", "핸드오프", "이어받기 메모", "세션 넘기기", "메모 읽고 이어서" | `$handoff` | One state memo (`.lazyargon/handoff.md`) + 6-question cold read + HEAD/Dirty fingerprint check on resume |
 | "factchk", "통념 반증", "양방향 근거", "진짜 맞아" | `$factchk` | Two-direction source check of reality claims, local evidence first, ≤8 web searches, report-only by default (forensic/legal report verification stays with workspace `report-guard`) |
 | "mandela", "leakage audit", "self-grading test", "자기 채점", "검증 누수" | `$mandela` | Eval/metric leakage audit, 8 patterns, read-only (complements `gf-qa-computed-outputs`) |
 | "dedot", "가운뎃점", "middle dot", "점 정리" | `$dedot` | Korean middle-dot (·) review, suggestion-only |
