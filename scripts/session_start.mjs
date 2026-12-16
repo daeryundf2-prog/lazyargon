@@ -8,10 +8,14 @@ import { dirname, join } from "node:path";
 import { spawnSync } from "node:child_process";
 import { stdin } from "node:process";
 import { fileURLToPath } from "node:url";
+import { flashModeContext } from "./flash_mode.mjs";
+import { compareStamp } from "./handoff_check.mjs";
+import { gateNote } from "./write_gate.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const SCOPE_MAX_LINES = 12;
 const PINS_MAX_LINES = 20;
+const HANDOFF_MAX_LINES = 16;
 const SIX_HOURS_MS = 6 * 60 * 60 * 1000;
 
 const STDIN_WAIT_MS = 1500;
@@ -98,7 +102,28 @@ const headOf = (file, maxLines) => sliceLines(file, maxLines, false);
 const tailOf = (file, maxLines) => sliceLines(file, maxLines, true);
 
 const scopeLock = (cwd = process.cwd()) => headOf(join(cwd, ".lazyargon", "ulw-scope.md"), SCOPE_MAX_LINES);
-const pins = (cwd = process.cwd()) => tailOf(join(cwd, ".lazyargon", "pins.md"), PINS_MAX_LINES);
+// HEAD:/Dirty: 지문이 적힌 파일은 지금 저장소와 비교한 판정을 앞에 붙인다.
+// 출처: alpoxdev/hypercore (MIT) hyper-handoff/rules/cold-read-and-resume.md §5 (commit 2d305cbf5db72e337189aa584b363bb9ced2d9bc), NOTICE 참고.
+function stamped(file, cwd, maxLines, { requireStamp, tail = false }) {
+	const slice = tail ? tailOf : headOf;
+	if (!existsSync(file)) return "없음";
+	try {
+		const text = readFileSync(file, "utf8");
+		// 재주입 전 쓰기 게이트: 비밀값·은닉문자·에이전트 명령 표지가 있으면 본문을 싣지 않는다(write_gate.mjs).
+		const blocked = gateNote(text);
+		if (blocked) return blocked;
+		if (!requireStamp && !/^HEAD:/m.test(text)) return slice(file, maxLines);
+		const r = compareStamp(text, cwd);
+		const verdict = `지문 판정: ${r.state} — ${r.note}`;
+		// 낡았거나 지문 없는 메모는 본문을 주입하지 않는다: 저장소가 진실이고, 반박된 주장으로 이어가면 안 된다.
+		return r.state === "stale" || r.state === "no_stamp" ? verdict : `${verdict}\n${slice(file, maxLines)}`;
+	} catch {
+		return "읽기 실패";
+	}
+}
+
+const handoffMemo = (cwd = process.cwd()) => stamped(join(cwd, ".lazyargon", "handoff.md"), cwd, HANDOFF_MAX_LINES, { requireStamp: true });
+const pins = (cwd = process.cwd()) => stamped(join(cwd, ".lazyargon", "pins.md"), cwd, PINS_MAX_LINES, { requireStamp: false, tail: true });
 
 function guardPackVersion() {
 	try {
@@ -129,9 +154,14 @@ export function runtimeContext(payload = {}) {
 		`세션 모델: ${model}${model === "unknown" ? " (호스트 미보고 — Argon이라고 가정하지 말 것; 사고 수준은 세션 설정에서만 바뀜)" : ""}`,
 		"기본 예산: 4 레인 / 2 웨이브 (사용자 지정 전까지)",
 		"",
+		...(flashModeContext(model) ? [flashModeContext(model), ""] : []),
 		"### 범위 잠금 (.lazyargon/ulw-scope.md)",
 		"",
 		scopeLock(cwd),
+		"",
+		"### 이어받기 메모 (.lazyargon/handoff.md — 판정이 match 가 아니면 저장소를 먼저 확인하고 메모를 고친다)",
+		"",
+		handoffMemo(cwd),
 		"",
 		"### 고정 식별자 (.lazyargon/pins.md — 컴팩션 뒤 기억 대신 이 값과 원본을 쓴다)",
 		"",
