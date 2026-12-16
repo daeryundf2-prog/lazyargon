@@ -7,7 +7,9 @@ import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { stdin } from "node:process";
 import { fileURLToPath } from "node:url";
+import { flashModeContext } from "./flash_mode.mjs";
 import { compareStamp } from "./handoff_check.mjs";
+import { gateNote } from "./write_gate.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const SCOPE_MAX_LINES = 12;
@@ -89,6 +91,9 @@ function stamped(file, cwd, maxLines, { requireStamp }) {
 	if (!existsSync(file)) return "없음";
 	try {
 		const text = readFileSync(file, "utf8");
+		// 재주입 전 쓰기 게이트: 비밀값·은닉문자·에이전트 명령 표지가 있으면 본문을 싣지 않는다(write_gate.mjs).
+		const blocked = gateNote(text);
+		if (blocked) return blocked;
 		if (!requireStamp && !/^HEAD:/m.test(text)) return headOf(file, maxLines);
 		const r = compareStamp(text, cwd);
 		const verdict = `지문 판정: ${r.state} — ${r.note}`;
@@ -131,6 +136,7 @@ export function runtimeContext(payload = {}) {
 		`세션 모델: ${model}${model === "unknown" ? " (호스트 미보고 — Argon이라고 가정하지 말 것; 사고 수준은 세션 설정에서만 바뀜)" : ""}`,
 		"기본 예산: 4 레인 / 2 웨이브 (사용자 지정 전까지)",
 		"",
+		...(flashModeContext(model) ? [flashModeContext(model), ""] : []),
 		"### 범위 잠금 (.lazyargon/ulw-scope.md)",
 		"",
 		scopeLock(cwd),
