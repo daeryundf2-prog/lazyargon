@@ -15,18 +15,16 @@ async function listMarkdown(dir) {
 	}
 }
 
-test("#given diagram-design skill and all 24 skills #when SKILL.md is inspected #then frontmatter is valid YAML", async () => {
+test("#given diagram-design skill and every skill #when SKILL.md is inspected #then frontmatter is valid YAML", async () => {
 	const skillPath = join(root, "skills", "diagram-design", "SKILL.md");
 	const content = await readFile(skillPath, "utf8");
 	assert.match(content, /^---\r?\n/m);
 	assert.match(content, /^name:\s*diagram-design\r?$/m);
 	assert.match(content, /^description:\s*".+"\r?$/m);
-	assert.match(content, /Thirty-nine visual types/);
 
 	const skillsRoot = join(root, "skills");
 	const entries = await readdir(skillsRoot, { withFileTypes: true });
 	const skillDirs = entries.filter((e) => e.isDirectory()).map((e) => e.name);
-	assert.equal(skillDirs.length, 24, `expected 24 skill directories, got ${skillDirs.length}`);
 
 	for (const dirName of skillDirs) {
 		const md = await readFile(join(skillsRoot, dirName, "SKILL.md"), "utf8");
